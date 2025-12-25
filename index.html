@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SERVER_LINK_V4.0_STABLE</title>
+    <style>
+        :root {
+            --neon-green: #00ff41;
+            --alert-red: #ff3333;
+            --bg-black: #0d0d0d;
+            --card-bg: #1a1a1a;
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--neon-green);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.15;
+        }
+
+        .main-frame {
+            width: 100%;
+            max-width: 420px;
+            background: rgba(0, 20, 0, 0.8);
+            border-left: 1px solid var(--neon-green);
+            border-right: 1px solid var(--neon-green);
+            min-height: 100vh;
+            padding: 10px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .top-bar {
+            border-bottom: 2px dashed var(--neon-green);
+            padding-bottom: 10px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .status-dot {
+            height: 10px;
+            width: 10px;
+            background-color: var(--neon-green);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 10px var(--neon-green);
+            animation: pulse 1s infinite;
+        }
+
+        /* Hack Info Box */
+        .hack-panel {
+            border: 1px solid var(--alert-red);
+            background: rgba(50, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .hack-header {
+            color: var(--alert-red);
+            font-size: 12px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .prediction-text {
+            font-size: 26px;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 10px;
+            text-shadow: 0 0 5px red;
+            letter-spacing: 1px;
+        }
+
+        /* Timer & Result */
+        .timer-display {
+            font-size: 48px;
+            text-align: center;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 0 0 15px var(--neon-green);
+        }
+
+        .period-display {
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+        }
+
+        .result-box {
+            background: var(--card-bg);
+            border: 1px solid #333;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+
+        .result-big {
+            font-size: 36px;
+            font-weight: bold;
+            color: white;
+        }
+
+        /* History Log */
+        .history-section {
+            border-top: 1px dashed #333;
+            padding-top: 10px;
+        }
+
+        .history-title {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .log-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            border-bottom: 1px solid #222;
+            font-size: 13px;
+        }
+
+        /* Colors */
+        .c-green { color: #4caf50; text-shadow: 0 0 5px #4caf50; }
+        .c-red { color: #f44336; text-shadow: 0 0 5px #f44336; }
+        .c-violet { color: #da70d6; text-shadow: 0 0 5px #da70d6; }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+        
+        button.clear-btn {
+            background: transparent;
+            border: 1px solid #555;
+            color: #555;
+            cursor: pointer;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix-bg"></canvas>
+
+    <div class="main-frame">
+        <div class="top-bar">
+            SERVER: <span style="color:white">CONNECTED</span> <span class="status-dot"></span><br>
+            <span style="font-size:10px; color:#555;">SYNC: GLOBAL_TIME_UTC+5:30</span>
+        </div>
+
+        <!-- Hacker Prediction Panel -->
+        <div class="hack-panel">
+            <div class="hack-header">
+                <span>>> INJECTING SQL...</span>
+                <span>LOCK: ACTIVE</span>
+            </div>
+            <div style="font-size:10px; color:#aaa; margin-top:5px;">NEXT RESULT PREDICTION:</div>
+            <div class="prediction-text" id="predictionDisplay">
+                CALCULATING...
+            </div>
+        </div>
+
+        <div class="period-display">
+            PERIOD: <span id="periodID" style="color:white; font-weight:bold;">Loading...</span>
+        </div>
+
+        <div class="timer-display" id="timer">
+            00:00
+        </div>
+
+        <!-- Current Result Display -->
+        <div class="result-box" id="resultBox">
+            <div style="font-size:12px; color:#555;">LAST ROUND RESULT</div>
+            <div id="finalResultHtml" style="margin-top:10px; color:#777;">WAITING FOR RESULT...</div>
+        </div>
+
+        <!-- Persistent History -->
+        <div class="history-section">
+            <div class="history-title">
+                <span>DATA LOGS (LOCAL)</span>
+                <button class="clear-btn" onclick="clearHistory()">RESET LOGS</button>
+            </div>
+            <ul class="log-list" id="historyLog"></ul>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURATION & UTILS ---
+        
+        // Pseudo-Random Number Generator based on Seed (Period ID)
+        // This ensures that for the same period, the number is ALWAYS the same.
+        function seededRandom(seed) {
+            let x = Math.sin(seed) * 10000;
+            return Math.floor((x - Math.floor(x)) * 10);
+        }
+
+        function getResultData(periodId) {
+            // Using the Period ID as a seed for the random number
+            const num = seededRandom(parseInt(periodId)); 
+            
+            // Logic
+            const size = num >= 5 ? 'BIG' : 'SMALL';
+            let color = '';
+            let css = '';
+
+            if (num === 0) { color = 'Violet/Red'; css = 'c-violet'; }
+            else if (num === 5) { color = 'Violet/Green'; css = 'c-violet'; }
+            else if (num % 2 === 0) { color = 'Red'; css = 'c-red'; }
+            else { color = 'Green'; css = 'c-green'; }
+
+            return { num, size, color, css };
+        }
+
+        // --- 2. DOM ELEMENTS ---
+        const elTimer = document.getElementById('timer');
+        const elPeriod = document.getElementById('periodID');
+        const elPredict = document.getElementById('predictionDisplay');
+        const elResultBox = document.getElementById('finalResultHtml');
+        const elHistory = document.getElementById('historyLog');
+
+        // --- 3. STATE MANAGEMENT ---
+        let currentPeriod = '';
+        let lastProcessedPeriod = '';
+
+        function updateGame() {
+            const now = new Date();
+            const seconds = now.getSeconds();
+            const totalMinutes = now.getHours() * 60 + now.getMinutes();
+            
+            // Generate Period ID Format: YYYYMMDD + TotalMinutes
+            const dateStr = now.toISOString().slice(0,10).replace(/-/g, '');
+            // We use 1000 + minutes to ensure fixed length roughly, purely cosmetic for ID
+            const periodId = dateStr + "1" + String(totalMinutes).padStart(4, '0');
+
+            // Timer Logic
+            const remainingSeconds = 60 - seconds;
+            elTimer.innerText = `00:${remainingSeconds < 10 ? '0'+remainingSeconds : remainingSeconds}`;
+            elPeriod.innerText = periodId;
+
+            // --- PREDICTION LOGIC (LOCKED) ---
+            // We predict the CURRENT running period
+            const prediction = getResultData(periodId);
+            
+            // Show Prediction IMMEDIATELY (It won't change on refresh because periodId is based on time)
+            elPredict.innerHTML = `
+                ${prediction.size} / <span class="${prediction.css}">${prediction.color}</span>
+            `;
+
+            // --- RESULT REVEAL LOGIC ---
+            // We check if the period has changed to reveal the PREVIOUS result
+            if (currentPeriod !== periodId) {
+                // Determine the PREVIOUS period ID to show its result in history
+                if (currentPeriod !== '') {
+                    const prevRes = getResultData(currentPeriod);
+                    showFinalResult(prevRes);
+                    addHistory(currentPeriod, prevRes);
+                }
+                currentPeriod = periodId;
+            }
+        }
+
+        function showFinalResult(res) {
+            elResultBox.innerHTML = `
+                <div class="result-big ${res.css}">${res.num}</div>
+                <div style="font-size:18px;">${res.size}</div>
+            `;
+        }
+
+        // --- 4. HISTORY & STORAGE (NO DELETE ON REFRESH) ---
+        function loadHistory() {
+            const stored = localStorage.getItem('hack_history_v1');
+            if (stored) {
+                elHistory.innerHTML = stored;
+            }
+        }
+
+        function addHistory(period, res) {
+            // Check if this period is already in the list (prevent duplicates on refresh)
+            const existing = document.querySelector(`li[data-period="${period}"]`);
+            if(existing) return;
+
+            const li = document.createElement('li');
+            li.className = 'log-item';
+            li.setAttribute('data-period', period);
+            li.innerHTML = `
+                <span style="color:#aaa">${period}</span>
+                <span style="font-weight:bold" class="${res.css}">${res.num} ${res.size}</span>
+            `;
+            elHistory.prepend(li);
+            
+            // Keep only last 10
+            if (elHistory.children.length > 10) {
+                elHistory.lastChild.remove();
+            }
+
+            // Save to LocalStorage
+            localStorage.setItem('hack_history_v1', elHistory.innerHTML);
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('hack_history_v1');
+            elHistory.innerHTML = '';
+        }
+
+        // --- 5. INITIALIZATION ---
+        
+        // Matrix Effect
+        const canvas = document.getElementById('matrix-bg');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const chars = '01';
+        const drops = Array(Math.floor(canvas.width/10)).fill(1);
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(0,0,0,0.05)';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = '#0F0';
+            for(let i=0; i<drops.length; i++){
+                ctx.fillText(chars[Math.floor(Math.random()*2)], i*10, drops[i]*10);
+                if(drops[i]*10 > canvas.height && Math.random() > 0.975) drops[i]=0;
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 50);
+
+        // Load Saved History
+        loadHistory();
+
+        // Start Loop (Updates every second)
+        setInterval(updateGame, 1000);
+        updateGame(); // Run once immediately
+
+    </script>
+</body>
+</html>
